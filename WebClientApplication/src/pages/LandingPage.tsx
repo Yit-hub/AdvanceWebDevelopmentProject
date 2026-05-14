@@ -1,4 +1,10 @@
 import { Link } from "react-router-dom";
+import searchIcon from "../assets/icons/search-icon.png";
+import checklistIcon from "../assets/icons/checklist.png";
+import natureIcon from "../assets/icons/nature-icon.png";
+
+const ROSE_FILTER =
+  "brightness(0) saturate(100%) invert(40%) sepia(73%) saturate(3194%) hue-rotate(325deg) brightness(96%) contrast(96%)";
 
 export default function LandingPage() {
   return (
@@ -29,23 +35,32 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
               {
-                icon: "🔍",
+                icon: searchIcon,
                 title: "Smart Filtering",
                 desc: "Filter by skin type, routine step, or brand to find exactly what your skin needs.",
               },
               {
-                icon: "📋",
+                icon: checklistIcon,
                 title: "Detailed Ingredients",
                 desc: "Full ingredient lists and usage instructions for every product in our database.",
               },
               {
-                icon: "🌿",
+                icon: natureIcon,
                 title: "Curated Brands",
                 desc: "Products sourced from trusted, well-known skincare brands around the world.",
               },
             ].map((f) => (
               <div key={f.title} className="text-center p-6 rounded-xl bg-gray-50 border border-gray-100">
-                <div className="text-4xl mb-3">{f.icon}</div>
+                <div className="flex justify-center mb-4">
+                  <div className="w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center">
+                    <img
+                      src={f.icon}
+                      alt={f.title}
+                      className="w-9 h-9 object-contain"
+                      style={{ filter: ROSE_FILTER }}
+                    />
+                  </div>
+                </div>
                 <h3 className="font-semibold text-gray-800 mb-2">{f.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{f.desc}</p>
               </div>
