@@ -1,12 +1,23 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import searchIcon from "../assets/icons/search-icon.png";
 import checklistIcon from "../assets/icons/checklist.png";
 import natureIcon from "../assets/icons/nature-icon.png";
+import { getLifeQuote, type LifeQuote } from "../api/quotes";
 
 const ROSE_FILTER =
   "brightness(0) saturate(100%) invert(40%) sepia(73%) saturate(3194%) hue-rotate(325deg) brightness(96%) contrast(96%)";
 
 export default function LandingPage() {
+  const [quote, setQuote] = useState<LifeQuote | null>(null);
+  const [quoteError, setQuoteError] = useState(false);
+
+  useEffect(() => {
+    getLifeQuote()
+      .then(setQuote)
+      .catch(() => setQuoteError(true));
+  }, []);
+
   return (
     <div className="flex flex-col">
       {/* Hero */}
@@ -25,6 +36,16 @@ export default function LandingPage() {
           >
             Browse Products
           </Link>
+          {quote && !quoteError && (
+            <figure className="mt-10 max-w-2xl mx-auto">
+              <blockquote className="text-base md:text-lg italic text-gray-700 leading-relaxed">
+                &ldquo;{quote.quote}&rdquo;
+              </blockquote>
+              <figcaption className="mt-2 text-sm text-rose-500 font-medium">
+                — {quote.author}
+              </figcaption>
+            </figure>
+          )}
         </div>
       </section>
 

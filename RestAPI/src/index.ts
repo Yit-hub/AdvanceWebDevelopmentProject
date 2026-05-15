@@ -6,6 +6,7 @@ import productRoutes from "./routes/products";
 import brandRoutes from "./routes/brands";
 import routineStepRoutes from "./routes/routineSteps";
 import skinTypeRoutes from "./routes/skinTypes";
+import quoteRoutes from "./routes/quotes";
 
 const app = new Hono();
 
@@ -16,6 +17,7 @@ app.route("/api/products", productRoutes);
 app.route("/api/brands", brandRoutes);
 app.route("/api/routine-steps", routineStepRoutes);
 app.route("/api/skin-types", skinTypeRoutes);
+app.route("/api/quotes", quoteRoutes);
 
 app.onError((err, c) => {
   console.error(err);
