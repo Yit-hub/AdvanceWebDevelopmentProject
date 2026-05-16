@@ -4,8 +4,10 @@ A full-stack skincare product exhibition platform. Koskaer is an informational c
 
 The repository is split in two:
 
-- **`RestAPI/`** — Backend (Bun + Hono + Prisma + PostgreSQL)
+- **`RestAPI/`** — Backend (Bun + Hono + Prisma + MySQL)
 - **`WebClientApplication/`** — Frontend (Vite + React + TypeScript + Tailwind)
+
+The backend also integrates the public [ZenQuotes](https://zenquotes.io) API to surface a "life" quote on the landing page hero.
 
 ---
 
@@ -36,9 +38,10 @@ The repository is split in two:
 | Runtime        | Bun                          |
 | HTTP framework | Hono + `@hono/node-server`   |
 | ORM            | Prisma                       |
-| Database       | PostgreSQL (Railway)         |
+| Database       | MySQL (Railway)              |
 | Validation     | Zod + `@hono/zod-validator`  |
 | Auth           | `jsonwebtoken` + `bcryptjs`  |
+| External API   | ZenQuotes (cached)           |
 
 ### Frontend (`WebClientApplication/`)
 
@@ -67,15 +70,15 @@ skincare-exhibitor/
 │   │   ├── middleware/
 │   │   │   ├── cors.ts           # CORS middleware (CLIENT_URL)
 │   │   │   └── authGuard.ts      # JWT verification, sets adminId on context
-│   │   ├── routes/               # auth, products, brands, routineSteps, skinTypes
-│   │   ├── services/             # productService, brandService, authService
+│   │   ├── routes/               # auth, products, brands, routineSteps, skinTypes, quotes
+│   │   ├── services/             # productService, brandService, authService, quoteService
 │   │   └── validators/           # Zod schemas for product/brand input
 │   ├── .env                      # DATABASE_URL, JWT_SECRET, CLIENT_URL, PORT
 │   └── package.json
 │
 └── WebClientApplication/
     ├── src/
-    │   ├── api/                  # Typed API functions (auth, products, brands, client)
+    │   ├── api/                  # Typed API functions (auth, products, brands, quotes, client)
     │   ├── assets/               # Koskaer_logo.png
     │   ├── components/           # Navbar, Footer, FilterBar, CookieBanner, ProtectedRoute
     │   ├── pages/                # LandingPage, HomePage, ProductPage, BrandPage,
@@ -95,7 +98,8 @@ skincare-exhibitor/
 
 - [Bun](https://bun.sh) >= 1.0 (backend runtime, also runs Prisma scripts)
 - [Node.js](https://nodejs.org) >= 18 (frontend — Vite)
-- A PostgreSQL database. The project is configured against Railway; any Postgres instance works.
+- A MySQL database. The project is configured against Railway; any MySQL 8+ instance works.
+- Outbound HTTPS access to `zenquotes.io` (for the landing-page quote).
 
 ---
 
@@ -104,13 +108,13 @@ skincare-exhibitor/
 ### `RestAPI/.env`
 
 ```env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
+DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/DATABASE"
 JWT_SECRET="some-long-random-string"
 CLIENT_URL="http://localhost:5173"
 PORT=3000
 ```
 
-> **Railway note:** If you use Railway, prefer the **public proxy URL** (e.g. `shortline.proxy.rlwy.net:10149`) for local development. The internal URL (`postgres.railway.internal`) is only reachable from inside Railway's network and will fail locally with `P1001: Can't reach database server`.
+> **Railway note:** If you use Railway, prefer the **public proxy URL** (`MYSQL_PUBLIC_URL`, e.g. `yamanote.proxy.rlwy.net:46872`) for local development. The internal URL (`mysql.railway.internal`) is only reachable from inside Railway's network and will fail locally with `P1001: Can't reach database server`. In Railway's runtime, switch back to the internal URL for lower latency and no proxy bandwidth costs.
 
 > **`JWT_SECRET`** must be set. The server will throw `JWT_SECRET not set` on any login or protected-route request if it is missing. Use a long, random string (e.g. `openssl rand -hex 64`).
 
@@ -317,6 +321,23 @@ All routes are prefixed with `/api`. Mutating routes on `products` and `brands` 
 | GET    | `/api/routine-steps`  | List the 9 routine steps   |
 | GET    | `/api/skin-types`     | List the 5 skin types      |
 
+### Quotes (external)
+
+| Method | Path                  | Auth | Description                                              |
+| ------ | --------------------- | ---- | -------------------------------------------------------- |
+| GET    | `/api/quotes/life`    | —    | Random life-themed quote from ZenQuotes. JSON shape:     |
+
+```json
+{ "quote": "...", "author": "...", "keyword": "life" }
+```
+
+Implementation notes:
+
+- Source: `https://zenquotes.io/api/quotes` (free tier, ~50 quotes per fetch).
+- The backend filters the pool for entries containing `"life"`; if none match, it falls back to the whole pool.
+- Results are cached in-memory for **10 minutes** to stay well under ZenQuotes' free-tier rate limit (5 requests / 30s per IP).
+- Upstream call has a **5s timeout** via `AbortController`. On failure the endpoint responds **502** and the landing page hides the quote block.
+
 All payloads are validated with Zod. Invalid input yields **400** with a JSON error describing the failed field.
 
 ---
@@ -380,7 +401,7 @@ password: admin123
 ## Troubleshooting
 
 **`P1001: Can't reach database server`**
-You're probably using a Railway internal URL (`postgres.railway.internal`) outside of Railway. Switch `DATABASE_URL` in `RestAPI/.env` to the public proxy URL from the Railway dashboard, or run via the Railway CLI tunnel.
+You're probably using a Railway internal URL (`mysql.railway.internal`) outside of Railway. Switch `DATABASE_URL` in `RestAPI/.env` to the public proxy URL (`MYSQL_PUBLIC_URL`) from the Railway dashboard, or run via the Railway CLI tunnel.
 
 **`JWT_SECRET not set`**
 `RestAPI/.env` is missing `JWT_SECRET`. Set it to a long random string and restart the server.
@@ -393,3 +414,6 @@ The frontend is not attaching a token (check `localStorage["auth-storage"]`), or
 
 **Frontend cannot reach the API**
 Check `VITE_API_URL` in `WebClientApplication/.env` — it should include the `/api` suffix and match the running backend's port.
+
+**Landing page shows no quote**
+The hero quote is hidden silently when `/api/quotes/life` fails. Hit the endpoint directly to diagnose — a **502** means ZenQuotes is unreachable (network block, rate limit, or upstream outage). The cache TTL is 10 minutes, so transient failures resolve themselves on the next fetch.
